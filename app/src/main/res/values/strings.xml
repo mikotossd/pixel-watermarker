@@ -21,6 +21,8 @@
     <string name="editor_model">机型名称</string>
     <string name="editor_signature">个性签名</string>
     <string name="editor_signature_hint">例如 @你的社媒账号</string>
+    <string name="editor_text_color">文字颜色</string>
+    <string name="editor_text_color_hint">#RRGGBB</string>
     <string name="editor_advanced">拍摄信息</string>
     <string name="editor_left_title">左侧主信息</string>
     <string name="editor_left_subtitle">左侧副信息</string>

@@ -21,6 +21,8 @@
     <string name="editor_model">Device model</string>
     <string name="editor_signature">Signature</string>
     <string name="editor_signature_hint">e.g. @yourhandle</string>
+    <string name="editor_text_color">Text colour</string>
+    <string name="editor_text_color_hint">#RRGGBB</string>
     <string name="editor_advanced">Shot details</string>
     <string name="editor_left_title">Left title</string>
     <string name="editor_left_subtitle">Left subtitle</string>

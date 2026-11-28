@@ -1,21 +1,29 @@
 package com.pixelwatermarker.app.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,29 +42,36 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
 import com.pixelwatermarker.app.R
 import com.pixelwatermarker.app.model.LogoVariant
 import com.pixelwatermarker.app.model.WatermarkStyle
 import com.pixelwatermarker.app.ui.components.LogoSelector
 import com.pixelwatermarker.app.ui.components.StyleSelector
+import com.pixelwatermarker.app.ui.components.TextColorRow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The only screen that matters: preview on top, a short list of choices below,
  * one primary action at the bottom. Nothing is hidden behind menus.
+ *
+ * While the keyboard is open the preview folds away and the options take the whole
+ * space above the keyboard, so a text field is never buried under it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun EditorScreen(
     state: EditorUiState,
@@ -67,6 +82,7 @@ fun EditorScreen(
     onLogoChange: (LogoVariant) -> Unit,
     onModelChange: (String) -> Unit,
     onSignatureChange: (String) -> Unit,
+    onTextColorChange: (Int) -> Unit,
     onLeftTitleChange: (String) -> Unit,
     onLeftSubtitleChange: (String) -> Unit,
     onRightTitleChange: (String) -> Unit,
@@ -75,6 +91,7 @@ fun EditorScreen(
     onSave: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val keyboardOpen = WindowInsets.isImeVisible
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -122,19 +139,27 @@ fun EditorScreen(
                 .padding(innerPadding)
                 .fillMaxSize(),
         ) {
-            PreviewPane(
-                state = state,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            if (!keyboardOpen) {
+                PreviewPane(
+                    state = state,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             ControlsPane(
                 state = state,
+                modifier = if (keyboardOpen) {
+                    Modifier.weight(1f)
+                } else {
+                    Modifier.heightIn(max = 320.dp)
+                },
                 onStyleChange = onStyleChange,
                 onLogoChange = onLogoChange,
                 onModelChange = onModelChange,
                 onSignatureChange = onSignatureChange,
+                onTextColorChange = onTextColorChange,
                 onLeftTitleChange = onLeftTitleChange,
                 onLeftSubtitleChange = onLeftSubtitleChange,
                 onRightTitleChange = onRightTitleChange,
@@ -175,10 +200,12 @@ private fun PreviewPane(state: EditorUiState, modifier: Modifier = Modifier) {
 @Composable
 private fun ControlsPane(
     state: EditorUiState,
+    modifier: Modifier = Modifier,
     onStyleChange: (WatermarkStyle) -> Unit,
     onLogoChange: (LogoVariant) -> Unit,
     onModelChange: (String) -> Unit,
     onSignatureChange: (String) -> Unit,
+    onTextColorChange: (Int) -> Unit,
     onLeftTitleChange: (String) -> Unit,
     onLeftSubtitleChange: (String) -> Unit,
     onRightTitleChange: (String) -> Unit,
@@ -189,11 +216,12 @@ private fun ControlsPane(
         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(modifier),
     ) {
         Column(
             modifier = Modifier
-                .heightIn(max = 320.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
@@ -232,6 +260,8 @@ private fun ControlsPane(
                     label = stringResource(R.string.editor_signature),
                     placeholder = stringResource(R.string.editor_signature_hint),
                 )
+                Spacer(Modifier.height(10.dp))
+                TextColorRow(color = state.spec.textColor, onColorChange = onTextColorChange)
             } else {
                 SectionLabel(text = stringResource(R.string.editor_advanced))
                 Spacer(Modifier.height(8.dp))
@@ -284,6 +314,11 @@ private fun SectionLabel(text: String) {
     )
 }
 
+/**
+ * Text field that pulls itself into view when focused, so the keyboard never hides the
+ * field the user is typing into inside the scrollable options pane.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EditorField(
     value: String,
@@ -291,6 +326,8 @@ private fun EditorField(
     label: String,
     placeholder: String? = null,
 ) {
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -302,13 +339,27 @@ private fun EditorField(
             capitalization = KeyboardCapitalization.None,
             imeAction = ImeAction.Done,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoView)
+            .onFocusChanged { focusState ->
+                if (focusState.isFocused) {
+                    scope.launch {
+                        delay(120)
+                        bringIntoView.bringIntoView()
+                    }
+                }
+            },
     )
 }
 
 @Composable
 private fun SaveBar(saving: Boolean, enabled: Boolean, onSave: () -> Unit, onShare: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+        modifier = Modifier.imePadding(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -28,10 +28,17 @@ class SettingsRepository(context: Context) {
         get() = prefs.getString(KEY_SIGNATURE, DEFAULT_SIGNATURE) ?: DEFAULT_SIGNATURE
         set(value) = prefs.edit().putString(KEY_SIGNATURE, value).apply()
 
+    /** Floating watermark text colour, stored as `#RRGGBB`. */
+    var textColorHex: String
+        get() = prefs.getString(KEY_TEXT_COLOR, DEFAULT_TEXT_COLOR) ?: DEFAULT_TEXT_COLOR
+        set(value) = prefs.edit().putString(KEY_TEXT_COLOR, value).apply()
+
     private companion object {
         const val KEY_STYLE = "style"
         const val KEY_LOGO = "logo"
         const val KEY_SIGNATURE = "signature"
         const val DEFAULT_SIGNATURE = "#TeamPixel"
+        const val KEY_TEXT_COLOR = "text_color"
+        const val DEFAULT_TEXT_COLOR = "#FFFFFF"
     }
 }

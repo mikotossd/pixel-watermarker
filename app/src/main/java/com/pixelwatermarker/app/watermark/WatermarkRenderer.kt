@@ -66,12 +66,13 @@ class WatermarkRenderer(context: Context) {
         val bottomInset = (w * 0.052f).coerceAtMost(height * 0.12f)
         val shadowRadius = (w * 0.006f).coerceIn(2f, 28f)
 
+        val textColor = spec.textColor
         val model = fitCentred(
             text = spec.model.trim(),
             maxWidth = w * 0.84f,
             baseSize = modelSize,
             typeface = mediumTypeface,
-            color = Color.WHITE,
+            color = textColor,
             letterSpacing = 0.012f,
         )
         val signature = fitCentred(
@@ -79,7 +80,7 @@ class WatermarkRenderer(context: Context) {
             maxWidth = w * 0.72f,
             baseSize = signatureSize,
             typeface = regularTypeface,
-            color = Color.WHITE,
+            color = textColor,
             letterSpacing = 0.055f,
         )
         model.paint.setShadowLayer(shadowRadius, 0f, shadowRadius * 0.35f, Color.argb(200, 0, 0, 0))
@@ -104,7 +105,7 @@ class WatermarkRenderer(context: Context) {
             top = top,
             size = logoSize,
             variant = spec.logo,
-            tint = Color.WHITE,
+            tint = textColor,
             paint = logoPaint,
         )
 

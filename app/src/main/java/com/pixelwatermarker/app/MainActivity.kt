@@ -11,7 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -34,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pixelwatermarker.app.ui.EditorScreen
 import com.pixelwatermarker.app.ui.EditorViewModel
 import com.pixelwatermarker.app.ui.HomeScreen
+import com.pixelwatermarker.app.ui.PickImageWithLocation
 import com.pixelwatermarker.app.ui.theme.PixelWatermarkTheme
 import android.widget.Toast
 
@@ -99,12 +99,10 @@ private fun AppRoot(viewModel: EditorViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     var shareAfterSave by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val picker = rememberLauncherForActivityResult(PickImageWithLocation()) { uri ->
         if (uri != null) viewModel.openPhoto(uri)
     }
-    val pickPhoto: () -> Unit = {
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
+    val pickPhoto: () -> Unit = { picker.launch(Unit) }
 
     // GPS tags inside photos are redacted until this permission is granted, so ask once
     // per session and re-read the metadata when the user allows it.
@@ -169,6 +167,7 @@ private fun AppRoot(viewModel: EditorViewModel) {
             onLogoChange = viewModel::setLogo,
             onModelChange = viewModel::setModel,
             onSignatureChange = viewModel::setSignature,
+            onTextColorChange = viewModel::setTextColor,
             onLeftTitleChange = viewModel::setLeftTitle,
             onLeftSubtitleChange = viewModel::setLeftSubtitle,
             onRightTitleChange = viewModel::setRightTitle,

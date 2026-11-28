@@ -37,4 +37,6 @@ data class WatermarkSpec(
     val rightTitle: String = "",
     /** Footer right column, second line: GPS coordinates. */
     val rightSubtitle: String = "",
+    /** Floating style text colour (also used for the mono G mark). ARGB. */
+    val textColor: Int = 0xFFFFFFFF.toInt(),
 )

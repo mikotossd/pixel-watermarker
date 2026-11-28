@@ -51,11 +51,26 @@ class ExifReader(private val context: Context) {
     }
 
     private fun parse(uri: Uri, requireOriginal: Boolean): ExifInterface? = try {
-        val target = if (requireOriginal) MediaStore.setRequireOriginal(uri) else uri
+        val target = if (requireOriginal && canReadLocation()) {
+            MediaStore.setRequireOriginal(toMediaUri(uri))
+        } else {
+            uri
+        }
         context.contentResolver.openInputStream(target)?.use { ExifInterface(it) }
     } catch (e: Exception) {
         if (requireOriginal) Log.d("ExifReader", "original view unavailable: ${e.message}")
         null
+    }
+
+    /**
+     * Photo Picker URIs wrap a MediaStore item and cannot be asked for their original
+     * bytes directly; [MediaStore.getMediaUri] unwraps them. For anything else the URI
+     * is already a media URI and is returned unchanged.
+     */
+    private fun toMediaUri(uri: Uri): Uri = try {
+        MediaStore.getMediaUri(context, uri) ?: uri
+    } catch (e: Exception) {
+        uri
     }
 
     private fun metadataFrom(exif: ExifInterface, width: Int, height: Int): PhotoMetadata {

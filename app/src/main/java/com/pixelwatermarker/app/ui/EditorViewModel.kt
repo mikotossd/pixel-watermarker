@@ -61,7 +61,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     init {
         _state.update {
             it.copy(
-                spec = it.spec.copy(style = settings.style, logo = settings.logo, signature = settings.signature),
+                spec = it.spec.copy(
+                    style = settings.style,
+                    logo = settings.logo,
+                    signature = settings.signature,
+                    textColor = parseHexColor(settings.textColorHex) ?: 0xFFFFFFFF.toInt(),
+                ),
             )
         }
     }
@@ -108,6 +113,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (_state.value.spec.logo == logo) return
         settings.logo = logo
         _state.update { it.copy(spec = it.spec.copy(logo = logo)) }
+        requestPreview()
+    }
+
+    fun setTextColor(color: Int) {
+        if (_state.value.spec.textColor == color) return
+        settings.textColorHex = formatHexColor(color)
+        _state.update { it.copy(spec = it.spec.copy(textColor = color)) }
         requestPreview()
     }
 

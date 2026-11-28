@@ -69,6 +69,18 @@ class WatermarkPreviewTest {
             )
             write(sample + "-footer-color", footer)
 
+            val gold = renderer.render(
+                source,
+                WatermarkSpec(
+                    style = WatermarkStyle.FLOATING,
+                    logo = LogoVariant.SOLID,
+                    model = "Pixel 9 Pro XL",
+                    signature = "#TeamPixel",
+                    textColor = 0xFFFFD54F.toInt(),
+                ),
+            )
+            write(sample + "-floating-gold", gold)
+
             if (sample == "portrait") {
                 val longFooter = renderer.render(
                     source,
