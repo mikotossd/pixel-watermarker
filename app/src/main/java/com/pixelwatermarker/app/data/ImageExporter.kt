@@ -16,7 +16,7 @@ object ImageExporter {
 
     private const val ALBUM = "PixelWatermarker"
 
-    fun save(context: Context, bitmap: Bitmap): Uri? {
+    fun save(context: Context, bitmap: Bitmap, source: Uri? = null): Uri? {
         val fileName = "PXL_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
@@ -35,6 +35,9 @@ object ImageExporter {
         return try {
             val stream = resolver.openOutputStream(uri) ?: return null
             stream.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            if (source != null) {
+                ExifCopier.copyFrom(context, source, uri, bitmap.width, bitmap.height)
+            }
             val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 resolver.update(uri, done, null)

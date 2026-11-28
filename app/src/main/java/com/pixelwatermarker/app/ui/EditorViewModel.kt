@@ -156,7 +156,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     null
                 } ?: return@withContext null
                 source.recycle()
-                val result = ImageExporter.save(getApplication(), rendered)
+                val result = ImageExporter.save(getApplication(), rendered, uri)
                 rendered.recycle()
                 result
             }
