@@ -137,14 +137,7 @@ class ExifReader(private val context: Context) {
         val lat = latLong[0].toDouble()
         val lon = latLong[1].toDouble()
         if (lat == 0.0 && lon == 0.0) return null
-        val latHemisphere = if (lat >= 0) "N" else "S"
-        val lonHemisphere = if (lon >= 0) "E" else "W"
-        return String.format(
-            Locale.US,
-            "%.5f°%s  %.5f°%s",
-            kotlin.math.abs(lat), latHemisphere,
-            kotlin.math.abs(lon), lonHemisphere,
-        )
+        return CoordinateFormatter.format(lat, lon)
     }
 
     private fun formatDate(raw: String?): String {
