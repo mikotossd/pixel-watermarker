@@ -80,3 +80,19 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }
+// Google Sans is proprietary and cannot be redistributed with the source, so the fonts
+// live outside version control and are (re)fetched when missing. Requires Python 3.
+val googleSansFiles = listOf("google_sans_regular.ttf", "google_sans_medium.ttf", "google_sans_bold.ttf")
+val fontDir = layout.projectDirectory.dir("src/main/res/font").asFile
+
+val fetchGoogleSans by tasks.registering(Exec::class) {
+    group = "build setup"
+    description = "Download Google Sans and convert it to the three bundled weights."
+    onlyIf { googleSansFiles.any { !File(fontDir, it).exists() } }
+    workingDir = rootProject.projectDir
+    commandLine("python", "tools/fetch_font.py")
+}
+
+tasks.named("preBuild") {
+    dependsOn(fetchGoogleSans)
+}
