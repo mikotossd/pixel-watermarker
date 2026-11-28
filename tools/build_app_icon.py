@@ -1,9 +1,9 @@
 """Draw the app icon as SVG and emit matching Android vector drawables.
 
-Design: Google blue -> indigo gradient tile, the four-colour G mark, and the three
-stacked bars of the floating watermark underneath it (logo / model / signature).
-Everything is authored on the 108dp adaptive-icon grid, kept inside the 66dp safe
-circle, and shipped as pure VectorDrawables.
+Design: Google Photos' 2020 pinwheel (the "photo" half of the idea) sitting on a bright
+tile, with the two stacked lines of the floating watermark underneath it - the tool adds
+a signature to your photos. Everything is authored on the 108dp adaptive grid and lives
+inside the 66dp safe circle.
 """
 import os
 
@@ -12,32 +12,27 @@ RES = os.path.join(ROOT, "app", "src", "main", "res")
 DOCS = os.path.join(ROOT, "docs")
 
 # --- geometry -----------------------------------------------------------------
-# White "photo" card that keeps the four colour G readable on the blue tile.
-CARD = (26.0, 22.0, 56.0, 56.0)
-CARD_RADIUS = 15.0
+PINWHEEL_NATIVE = 59.0
+PINWHEEL_SIZE = 52.0
+PINWHEEL_LEFT = 54 - PINWHEEL_SIZE / 2
+PINWHEEL_TOP = 46 - PINWHEEL_SIZE / 2
+PINWHEEL_SCALE = PINWHEEL_SIZE / PINWHEEL_NATIVE
 
-# G mark on its native 24x24 grid, scaled to 26dp and centred inside the card.
-G_SIZE = 28.0
-G_LEFT = 54 - G_SIZE / 2
-G_TOP = 41.5 - G_SIZE / 2
-G_SCALE = G_SIZE / 24.0
-
-# three watermark bars, centred, inside the 66dp safe circle
+# Two caption lines, same hue at different weight: model name, then the signature.
 BARS = [
-    (54 - 30 / 2, 59.5, 30.0, 3.6),
-    (54 - 20 / 2, 66.5, 20.0, 3.6),
+    (54 - 32 / 2, 77.5, 32.0, 4.4, "#4285F4"),
+    (54 - 20 / 2, 84.5, 20.0, 3.6, "#8AB4F8"),
 ]
-BAR_RADIUS = 1.8
-BAR_COLOR = "#B9C2D0"
 
-BG_FROM = "#4C8DF6"
-BG_TO = "#17358F"
+BG_CENTER = "#FFFFFF"
+BG_EDGE = "#EAF0FA"
 
-G_PATHS = [
-    ("#4285F4", "M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"),
-    ("#34A853", "M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"),
-    ("#FBBC05", "M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"),
-    ("#EA4335", "M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"),
+# Google Photos 2020 pinwheel, four leaves in a 59x59 box.
+PINWHEEL = [
+    ("#FBBC04", "M14.75 13.41c8.146 0 14.75 6.603 14.75 14.75v1.34H1.34C.6 29.5 0 28.9 0 28.16c0-8.147 6.604-14.75 14.75-14.75z"),
+    ("#EA4335", "M45.59 14.75c0 8.146-6.603 14.75-14.75 14.75H29.5V1.34C29.5.6 30.1 0 30.84 0c8.147 0 14.75 6.604 14.75 14.75z"),
+    ("#4285F4", "M44.25 45.59c-8.146 0-14.75-6.603-14.75-14.75V29.5h28.16c.74 0 1.34.6 1.34 1.34 0 8.147-6.604 14.75-14.75 14.75z"),
+    ("#34A853", "M13.41 44.25c0-8.146 6.603-14.75 14.75-14.75h1.34v28.16c0 .74-.6 1.34-1.34 1.34-8.147 0-14.75-6.604-14.75-14.75z"),
 ]
 
 
@@ -64,42 +59,31 @@ def rrect(x, y, w, h, r):
     )
 
 
-def g_transform():
-    return "translate(%s,%s) scale(%s)" % (fmt(G_LEFT), fmt(G_TOP), fmt(G_SCALE))
+def pinwheel_transform():
+    return "translate(%s,%s) scale(%s)" % (fmt(PINWHEEL_LEFT), fmt(PINWHEEL_TOP), fmt(PINWHEEL_SCALE))
 
 
 # --- SVG ----------------------------------------------------------------------
 def write_svg():
+    leaves = "".join('  <path d="%s" fill="%s"/>\n' % (d, color) for color, d in PINWHEEL)
     bars = "".join(
-        '  <rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="#ffffff"/>\n'
-        % (fmt(x), fmt(y), fmt(w), fmt(h), fmt(BAR_RADIUS))
-        for x, y, w, h in BARS
-    )
-    g = "".join(
-        '  <path d="%s" fill="%s"/>\n' % (d, color) for color, d in G_PATHS
+        '  <rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>\n'
+        % (fmt(x), fmt(y), fmt(w), fmt(h), fmt(h / 2), color)
+        for x, y, w, h, color in BARS
     )
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="{BG_FROM}"/>
-      <stop offset="1" stop-color="{BG_TO}"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="30" cy="24" r="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    <radialGradient id="tile" cx="34" cy="26" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{BG_CENTER}"/>
+      <stop offset="1" stop-color="{BG_EDGE}"/>
     </radialGradient>
-    <clipPath id="tile"><rect x="0" y="0" width="108" height="108" rx="24"/></clipPath>
+    <clipPath id="clip"><rect x="0" y="0" width="108" height="108" rx="24"/></clipPath>
   </defs>
-  <g clip-path="url(#tile)">
-    <rect x="0" y="0" width="108" height="108" fill="url(#bg)"/>
-    <rect x="0" y="0" width="108" height="108" fill="url(#glow)"/>
+  <g clip-path="url(#clip)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#tile)"/>
   </g>
-  <rect x="{fmt(CARD[0] + 0.6)}" y="{fmt(CARD[1] + 1.6)}" width="{fmt(CARD[2])}" height="{fmt(CARD[3])}"
-        rx="{fmt(CARD_RADIUS)}" fill="#00122e" opacity="0.22"/>
-  <rect x="{fmt(CARD[0])}" y="{fmt(CARD[1])}" width="{fmt(CARD[2])}" height="{fmt(CARD[3])}"
-        rx="{fmt(CARD_RADIUS)}" fill="#ffffff"/>
-  <g transform="{g_transform()}">
-{g}  </g>
+  <g transform="{pinwheel_transform()}">
+{leaves}  </g>
 {bars}</svg>
 """
     os.makedirs(DOCS, exist_ok=True)
@@ -120,24 +104,12 @@ def write_background():
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="linear"
-                android:startX="0"
-                android:startY="0"
-                android:endX="108"
-                android:endY="108"
-                android:startColor="{BG_FROM}"
-                android:endColor="{BG_TO}" />
-        </aapt:attr>
-    </path>
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
                 android:type="radial"
-                android:centerX="30"
-                android:centerY="24"
-                android:gradientRadius="52"
-                android:startColor="#38FFFFFF"
-                android:endColor="#00FFFFFF" />
+                android:centerX="34"
+                android:centerY="26"
+                android:gradientRadius="96"
+                android:startColor="{BG_CENTER}"
+                android:endColor="{BG_EDGE}" />
         </aapt:attr>
     </path>
 </vector>
@@ -145,59 +117,44 @@ def write_background():
     write(os.path.join(RES, "drawable", "ic_launcher_background.xml"), xml)
 
 
-def g_group_paint(fill_color=None):
+def pinwheel_group(fill_override=None):
     lines = ["    <group",
-             '        android:translateX="%s"' % fmt(G_LEFT),
-             '        android:translateY="%s"' % fmt(G_TOP),
-             '        android:scaleX="%s"' % fmt(G_SCALE),
-             '        android:scaleY="%s">' % fmt(G_SCALE)]
-    for color, d in G_PATHS:
+             '        android:translateX="%s"' % fmt(PINWHEEL_LEFT),
+             '        android:translateY="%s"' % fmt(PINWHEEL_TOP),
+             '        android:scaleX="%s"' % fmt(PINWHEEL_SCALE),
+             '        android:scaleY="%s">' % fmt(PINWHEEL_SCALE)]
+    for color, d in PINWHEEL:
         lines.append('        <path')
-        lines.append('            android:fillColor="%s"' % (fill_color or color))
+        lines.append('            android:fillColor="%s"' % (fill_override or color))
         lines.append('            android:pathData="%s" />' % d)
     lines.append("    </group>")
     return "\n".join(lines)
 
 
-def card_paths():
-    """Card drop shadow plus the white card itself."""
-    shadow = rrect(CARD[0] + 0.6, CARD[1] + 1.6, CARD[2], CARD[3], CARD_RADIUS)
-    card = rrect(CARD[0], CARD[1], CARD[2], CARD[3], CARD_RADIUS)
-    return (
-        '    <path\n        android:fillColor="#38001133"\n        android:pathData="%s" />\n'
-        '    <path\n        android:fillColor="#FFFFFFFF"\n        android:pathData="%s" />'
-        % (shadow, card)
+def bars_xml(fill_override=None):
+    return "\n".join(
+        '    <path\n        android:fillColor="%s"\n        android:pathData="%s" />'
+        % (fill_override or color, rrect(x, y, w, h, h / 2))
+        for x, y, w, h, color in BARS
     )
 
 
 def write_foreground():
-    bars = "\n".join(
-        '    <path\n        android:fillColor="%s"\n        android:pathData="%s" />'
-        % (BAR_COLOR, rrect(x, y, w, h, BAR_RADIUS))
-        for x, y, w, h in BARS
-    )
-    card = card_paths()
     xml = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated by tools/build_app_icon.py - white photo card, four colour G, watermark bars. -->
+<!-- Generated by tools/build_app_icon.py - Photos pinwheel above two watermark lines. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-{card}
-{g_group_paint()}
-{bars}
+{pinwheel_group()}
+{bars_xml()}
 </vector>
 """
     write(os.path.join(RES, "drawable", "ic_launcher_foreground.xml"), xml)
 
 
 def write_monochrome():
-    bars = "\n".join(
-        '    <path\n        android:fillColor="#FF000000"\n        android:pathData="%s" />'
-        % rrect(x, y, w, h, BAR_RADIUS)
-        for x, y, w, h in BARS
-    )
     xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated by tools/build_app_icon.py - themed (monochrome) launcher layer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -205,8 +162,8 @@ def write_monochrome():
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-{g_group_paint(fill_color="#FF000000")}
-{bars}
+{pinwheel_group(fill_override="#FF000000")}
+{bars_xml(fill_override="#FF000000")}
 </vector>
 """
     write(os.path.join(RES, "drawable", "ic_launcher_monochrome.xml"), xml)

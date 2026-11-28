@@ -82,7 +82,7 @@ model/              WatermarkSpec、PhotoMetadata、样式枚举
 - **方向正确**：EXIF Orientation（含翻转/转置 8 种）都在解码后应用，导出不会出现躺倒的照片。
 - **元数据不丢**：导出时把原片的拍摄时间、机型、光圈/快门/ISO、焦距、GPS 一并写回新 JPEG（方向归一为 1，像素尺寸更新为含水印栏的尺寸），所以相册里看到的日期和位置仍然是拍摄时的。
 - **字体**：Google Sans Regular / Medium / Bold（由 fonts.googleapis.com 的 v76 变量字体静态化成 TTF 后打包），正文与数字全部走这款字体；中文自动回退系统 CJK 字形。
-- **应用图标**：自绘 SVG（`docs/icon.svg`，由 `tools/build_app_icon.py` 生成自适应图标的三层矢量：渐变背景、白色照片卡 + 四色 G + 两条说明线、以及主题图标用的单色层）。
+- **应用图标**：自绘 SVG（`docs/icon.svg`，由 `tools/build_app_icon.py` 生成）。主体是 Google Photos 的四色 pinwheel（照片），下方两条同色系说明线代表水印里的「机型 / 签名」；自适应图标分背景（浅色径向渐变）、前景、单色主题层三张矢量图。
 - **图标**：全部来自 <https://fonts.google.com/icons> 的 Material Symbols Rounded（矢量，见 `tools/fetch_icons.py`）；G 标识使用官方 G 的四段路径，纯色与四色由同一几何绘制（`tools/build_logo_assets.py` 生成）。
 
 ---
