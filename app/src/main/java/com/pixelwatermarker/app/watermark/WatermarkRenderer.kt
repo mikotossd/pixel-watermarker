@@ -60,8 +60,22 @@ class WatermarkRenderer(context: Context) {
         val bottomInset = (w * 0.052f).coerceAtMost(height * 0.12f)
         val shadowRadius = (w * 0.006f).coerceIn(2f, 28f)
 
-        val model = fit(spec.model.trim(), w * 0.84f, modelSize, mediumTypeface, Color.WHITE, 0.012f, truncate = false)
-        val signature = fit(spec.signature.trim(), w * 0.72f, signatureSize, regularTypeface, Color.WHITE, 0.055f, truncate = false)
+        val model = fitCentred(
+            text = spec.model.trim(),
+            maxWidth = w * 0.84f,
+            baseSize = modelSize,
+            typeface = mediumTypeface,
+            color = Color.WHITE,
+            letterSpacing = 0.012f,
+        )
+        val signature = fitCentred(
+            text = spec.signature.trim(),
+            maxWidth = w * 0.72f,
+            baseSize = signatureSize,
+            typeface = regularTypeface,
+            color = Color.WHITE,
+            letterSpacing = 0.055f,
+        )
         model.paint.setShadowLayer(shadowRadius, 0f, shadowRadius * 0.35f, Color.argb(200, 0, 0, 0))
         signature.paint.setShadowLayer(shadowRadius * 0.85f, 0f, shadowRadius * 0.30f, Color.argb(200, 0, 0, 0))
 
@@ -91,12 +105,17 @@ class WatermarkRenderer(context: Context) {
         var cursor = top + logoSize
         if (modelVisible) {
             cursor += gapLogoToModel
-            canvas.drawText(model.text, w / 2f, cursor - model.metrics.ascent, model.paint)
+            canvas.drawText(model.text, w / 2f + model.opticalShift, cursor - model.metrics.ascent, model.paint)
             cursor += model.height
         }
         if (signatureVisible) {
             cursor += gapModelToSignature
-            canvas.drawText(signature.text, w / 2f, cursor - signature.metrics.ascent, signature.paint)
+            canvas.drawText(
+                signature.text,
+                w / 2f + signature.opticalShift,
+                cursor - signature.metrics.ascent,
+                signature.paint,
+            )
         }
     }
 
@@ -115,9 +134,9 @@ class WatermarkRenderer(context: Context) {
         )
 
         val padX = w * 0.045f
-        val titleSize = (w * 0.0305f).coerceIn(11f, 190f)
-        val subtitleSize = titleSize * 0.66f
-        val rowGap = titleSize * 0.20f
+        val titleBase = (w * 0.0305f).coerceIn(11f, 190f)
+        val subtitleBase = titleBase * 0.66f
+        val rowGap = titleBase * 0.22f
 
         // Centre anchor: G mark + hairline divider.
         val logoSize = (barHeight * 0.38f).coerceAtLeast(18f)
@@ -128,20 +147,61 @@ class WatermarkRenderer(context: Context) {
         val dividerX = groupLeft + logoSize + logoToDivider
 
         val leftLimit = groupLeft - w * 0.028f
-        val leftWidth = (leftLimit - padX).coerceAtLeast(1f)
         val rightStart = dividerX + dividerWidth + w * 0.030f
+        val leftWidth = (leftLimit - padX).coerceAtLeast(1f)
         val rightWidth = (w - padX - rightStart).coerceAtLeast(1f)
 
-        val leftTitle = fit(spec.leftTitle.trim(), leftWidth, titleSize, boldTypeface, TITLE_COLOR, 0f, truncate = true)
-        val leftSubtitle = fit(spec.leftSubtitle.trim(), leftWidth, subtitleSize, regularTypeface, SUBTITLE_COLOR, 0.01f, truncate = true)
-        val rightTitle = fit(spec.rightTitle.trim(), rightWidth, titleSize, boldTypeface, TITLE_COLOR, 0f, truncate = true)
-        val rightSubtitle = fit(spec.rightSubtitle.trim(), rightWidth, subtitleSize, regularTypeface, SUBTITLE_COLOR, 0.01f, truncate = true)
+        val leftTitle = spec.leftTitle.trim()
+        val leftSubtitle = spec.leftSubtitle.trim()
+        val rightTitle = spec.rightTitle.trim()
+        val rightSubtitle = spec.rightSubtitle.trim()
 
-        val twice = maxOf(
-            leftTitle.height + if (leftSubtitle.text.isNotEmpty()) rowGap + leftSubtitle.height else 0f,
-            rightTitle.height + if (rightSubtitle.text.isNotEmpty()) rowGap + rightSubtitle.height else 0f,
+        // Both columns share one type size, so their baselines sit on the same line.
+        val titleScale = minOf(
+            requiredScale(leftTitle, leftWidth, titleBase, boldTypeface),
+            requiredScale(rightTitle, rightWidth, titleBase, boldTypeface),
+        ).coerceIn(MIN_SCALE, 1f)
+        val subtitleScale = minOf(
+            requiredScale(leftSubtitle, leftWidth, subtitleBase, regularTypeface),
+            requiredScale(rightSubtitle, rightWidth, subtitleBase, regularTypeface),
+        ).coerceIn(MIN_SCALE, 1f)
+
+        val titlePaint = textPaint(boldTypeface, titleBase * titleScale, TITLE_COLOR, 0f)
+        val subtitlePaint = textPaint(regularTypeface, subtitleBase * subtitleScale, SUBTITLE_COLOR, 0.01f)
+        titlePaint.textAlign = Paint.Align.LEFT
+        subtitlePaint.textAlign = Paint.Align.LEFT
+
+        val titleMetrics = titlePaint.fontMetrics
+        val subtitleMetrics = subtitlePaint.fontMetrics
+        val titleHeight = titleMetrics.descent - titleMetrics.ascent
+        val subtitleHeight = subtitleMetrics.descent - subtitleMetrics.ascent
+        val hasSubtitle = leftSubtitle.isNotEmpty() || rightSubtitle.isNotEmpty()
+
+        val blockHeight = titleHeight + if (hasSubtitle) rowGap + subtitleHeight else 0f
+        val blockTop = barTop + (barHeight - blockHeight) / 2f
+        val titleBaseline = blockTop - titleMetrics.ascent
+        val subtitleBaseline = titleBaseline + titleMetrics.descent + rowGap - subtitleMetrics.ascent
+
+        drawColumnLeftAligned(
+            canvas = canvas,
+            title = ellipsize(leftTitle, titlePaint, leftWidth),
+            subtitle = ellipsize(leftSubtitle, subtitlePaint, leftWidth),
+            x = padX,
+            titleBaseline = titleBaseline,
+            subtitleBaseline = subtitleBaseline,
+            titlePaint = titlePaint,
+            subtitlePaint = subtitlePaint,
         )
-        val blockTop = barTop + (barHeight - twice) / 2f
+        drawColumnLeftAligned(
+            canvas = canvas,
+            title = ellipsize(rightTitle, titlePaint, rightWidth),
+            subtitle = ellipsize(rightSubtitle, subtitlePaint, rightWidth),
+            x = rightStart,
+            titleBaseline = titleBaseline,
+            subtitleBaseline = subtitleBaseline,
+            titlePaint = titlePaint,
+            subtitlePaint = subtitlePaint,
+        )
 
         GoogleLogo.draw(
             canvas = canvas,
@@ -160,30 +220,25 @@ class WatermarkRenderer(context: Context) {
             dividerWidth / 2f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIVIDER_COLOR },
         )
-
-        drawColumn(canvas, leftTitle, leftSubtitle, padX, blockTop, rowGap)
-        drawColumn(canvas, rightTitle, rightSubtitle, rightStart, blockTop, rowGap)
     }
 
-    private fun drawColumn(
+    private fun drawColumnLeftAligned(
         canvas: Canvas,
-        title: FittedText,
-        subtitle: FittedText,
+        title: String,
+        subtitle: String,
         x: Float,
-        blockTop: Float,
-        rowGap: Float,
+        titleBaseline: Float,
+        subtitleBaseline: Float,
+        titlePaint: TextPaint,
+        subtitlePaint: TextPaint,
     ) {
-        if (title.text.isEmpty() && subtitle.text.isEmpty()) return
-        if (title.text.isNotEmpty()) {
-            canvas.drawText(title.text, x, blockTop - title.metrics.ascent, title.paint)
-        }
-        if (subtitle.text.isNotEmpty()) {
-            canvas.drawText(
-                subtitle.text,
-                x,
-                blockTop + title.height + rowGap - subtitle.metrics.ascent,
-                subtitle.paint,
-            )
+        when {
+            title.isNotEmpty() && subtitle.isNotEmpty() -> {
+                canvas.drawText(title, x, titleBaseline, titlePaint)
+                canvas.drawText(subtitle, x, subtitleBaseline, subtitlePaint)
+            }
+            title.isNotEmpty() -> canvas.drawText(title, x, titleBaseline, titlePaint)
+            subtitle.isNotEmpty() -> canvas.drawText(subtitle, x, titleBaseline, subtitlePaint)
         }
     }
 
@@ -194,45 +249,71 @@ class WatermarkRenderer(context: Context) {
         val paint: TextPaint,
         val metrics: Paint.FontMetrics,
         val height: Float,
+        val opticalShift: Float,
     )
 
     /**
-     * Fits [text] inside [maxWidth] by shrinking the type down to 55% of the
-     * requested size, then (optionally) ellipsizing. The returned paint carries the
-     * final size, so baselines computed from its metrics are always correct.
+     * Fits [text] inside [maxWidth] by shrinking the type down to [MIN_SCALE] of the
+     * requested size. The returned paint carries the final size and is centre aligned,
+     * so the caller only needs the optical shift caused by letter spacing.
      */
-    private fun fit(
+    private fun fitCentred(
         text: String,
         maxWidth: Float,
         baseSize: Float,
         typeface: Typeface,
         color: Int,
         letterSpacing: Float,
-        truncate: Boolean,
     ): FittedText {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface
-            textSize = baseSize
-            this.color = color
-            this.letterSpacing = letterSpacing
-        }
+        val paint = textPaint(typeface, baseSize, color, letterSpacing)
+        paint.textAlign = Paint.Align.CENTER
         val metrics = paint.fontMetrics
-        if (text.isEmpty()) return FittedText("", paint, metrics, 0f)
+        val shift = paint.textSize * letterSpacing / 2f
+        if (text.isEmpty()) return FittedText("", paint, metrics, 0f, shift)
 
         var size = baseSize
-        while (paint.measureText(text) > maxWidth && size > baseSize * 0.55f) {
+        while (paint.measureText(text) > maxWidth && size > baseSize * MIN_SCALE) {
             size *= 0.95f
             paint.textSize = size
         }
-        var fitted = text
-        if (truncate && paint.measureText(fitted) > maxWidth) {
-            fitted = TextUtils.ellipsize(fitted, paint, maxWidth, TextUtils.TruncateAt.END).toString()
-        }
         val finalMetrics = paint.fontMetrics
-        return FittedText(fitted, paint, finalMetrics, finalMetrics.descent - finalMetrics.ascent)
+        return FittedText(
+            text = text,
+            paint = paint,
+            metrics = finalMetrics,
+            height = finalMetrics.descent - finalMetrics.ascent,
+            opticalShift = paint.textSize * letterSpacing / 2f,
+        )
+    }
+
+    private fun textPaint(
+        typeface: Typeface,
+        size: Float,
+        color: Int,
+        letterSpacing: Float,
+    ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = size
+        this.color = color
+        this.letterSpacing = letterSpacing
+    }
+
+    /** How much the type has to shrink for [text] to fit, clamped to [MIN_SCALE]..1. */
+    private fun requiredScale(text: String, maxWidth: Float, baseSize: Float, typeface: Typeface): Float {
+        if (text.isEmpty()) return 1f
+        val paint = textPaint(typeface, baseSize, Color.BLACK, 0f)
+        val measured = paint.measureText(text)
+        if (measured <= maxWidth || measured <= 0f) return 1f
+        return (maxWidth / measured).coerceIn(MIN_SCALE, 1f)
+    }
+
+    private fun ellipsize(text: String, paint: TextPaint, maxWidth: Float): String {
+        if (text.isEmpty() || paint.measureText(text) <= maxWidth) return text
+        return TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
     }
 
     private companion object {
+        const val MIN_SCALE = 0.55f
         val TITLE_COLOR = Color.rgb(0x20, 0x21, 0x24)
         val SUBTITLE_COLOR = Color.rgb(0x5F, 0x63, 0x68)
         val DIVIDER_COLOR = Color.rgb(0xDA, 0xDC, 0xE0)

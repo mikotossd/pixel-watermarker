@@ -41,4 +41,9 @@
     <string name="error_decode">无法读取这张照片，请换一张试试。</string>
     <string name="error_save">保存失败，请检查存储空间。</string>
     <string name="untitled">未命名</string>
+
+    <string name="lens_ultra_wide">超广角</string>
+    <string name="lens_wide">广角</string>
+    <string name="lens_telephoto">长焦</string>
+    <string name="lens_super_telephoto">超长焦</string>
 </resources>

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -86,6 +88,7 @@ private fun LogoChip(
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
+                tint = if (iconRes == R.drawable.ic_google_g_color) Color.Unspecified else LocalContentColor.current,
                 modifier = Modifier.size(18.dp),
             )
         },

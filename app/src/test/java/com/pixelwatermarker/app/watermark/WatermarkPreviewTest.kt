@@ -6,6 +6,7 @@ import com.pixelwatermarker.app.model.LogoVariant
 import com.pixelwatermarker.app.model.WatermarkSpec
 import com.pixelwatermarker.app.model.WatermarkStyle
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -86,6 +87,64 @@ class WatermarkPreviewTest {
             ),
         )
         write("white-floating-solid", floating)
+
+        val black = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888)
+        black.eraseColor(android.graphics.Color.BLACK)
+        write(
+            "black-floating-solid",
+            renderer.render(
+                black,
+                WatermarkSpec(
+                    style = WatermarkStyle.FLOATING,
+                    logo = LogoVariant.SOLID,
+                    model = "Pixel 9 Pro XL",
+                    signature = "#TeamPixel",
+                ),
+            ),
+        )
+    }
+
+    /**
+     * Floating text must sit on the photo's centre line. The dark background makes the
+     * white glyphs easy to isolate, and a couple of pixels of tolerance covers antialiasing.
+     */
+    @Test
+    fun floatingContentIsHorizontallyCentred() {
+        val renderer = WatermarkRenderer(RuntimeEnvironment.getApplication())
+        val canvas = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888)
+        canvas.eraseColor(android.graphics.Color.BLACK)
+        val rendered = renderer.render(
+            canvas,
+            WatermarkSpec(
+                style = WatermarkStyle.FLOATING,
+                logo = LogoVariant.SOLID,
+                model = "Pixel 9 Pro XL",
+                signature = "#TeamPixel",
+            ),
+        )
+        val bounds = whitePixelBounds(rendered, fromY = (rendered.height * 0.7f).toInt())
+        val centre = (bounds.first + bounds.second) / 2f
+        assertEquals(rendered.width / 2f, centre, 2.5f)
+    }
+
+    private fun whitePixelBounds(bitmap: Bitmap, fromY: Int): Pair<Int, Int> {
+        var minX = bitmap.width
+        var maxX = 0
+        val row = IntArray(bitmap.width)
+        for (y in fromY until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            for (x in row.indices) {
+                val pixel = row[x]
+                val alpha = (pixel ushr 24) and 0xFF
+                val luminance = (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) +
+                    android.graphics.Color.blue(pixel)) / 3
+                if (alpha > 32 && luminance > 200) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                }
+            }
+        }
+        return minX to maxX
     }
 
     private fun loadSample(name: String): Bitmap? {

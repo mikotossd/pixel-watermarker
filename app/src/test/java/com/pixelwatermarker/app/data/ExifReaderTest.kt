@@ -13,11 +13,10 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Verifies the EXIF plumbing against a Pixel-shaped JPEG (written with piexif, so
  * FNumber / ExposureTime are real RATIONAL entries like camera firmware produces).
- * GPS is covered by [CoordinateFormatterTest] plus the on-device check, because
- * synthetic GPS IFDs are not read the same way as camera-written ones.
+ * GPS is covered by [readsGpsCoordinates], which uses a genuine camera file.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ExifReaderTest {
 
@@ -27,6 +26,30 @@ class ExifReaderTest {
             file.outputStream().use { output -> input.copyTo(output) }
         }
         return Uri.fromFile(file)
+    }
+
+    private fun sampleUri(resource: String): Uri {
+        val file = File.createTempFile("sample", ".jpg")
+        javaClass.classLoader!!.getResourceAsStream("photos/$resource")!!.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        return Uri.fromFile(file)
+    }
+
+    /** A real camera file (Nikon P6000) that carries a GPS IFD. */
+    @Test
+    fun readsGpsCoordinates() {
+        val metadata = ExifReader(RuntimeEnvironment.getApplication()).read(sampleUri("gps-sample.jpg"))
+        assertEquals("43.46745°N  11.88513°E", metadata.coordinates)
+        assertEquals("COOLPIX P6000", metadata.model)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun localisesLensLabel() {
+        val metadata = ExifReader(RuntimeEnvironment.getApplication()).read(sampleUri("exif-sample.jpg"))
+        assertEquals("Wide · 24mm", metadata.lens)
+        assertEquals("Pixel 9 Pro XL · Wide · 24mm", metadata.leftTitleLine)
     }
 
     @Test

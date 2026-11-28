@@ -41,4 +41,9 @@
     <string name="error_decode">This photo could not be read.</string>
     <string name="error_save">Could not save. Check available storage.</string>
     <string name="untitled">Untitled</string>
+
+    <string name="lens_ultra_wide">Ultra wide</string>
+    <string name="lens_wide">Wide</string>
+    <string name="lens_telephoto">Telephoto</string>
+    <string name="lens_super_telephoto">Super tele</string>
 </resources>

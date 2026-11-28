@@ -2,6 +2,9 @@ package com.pixelwatermarker.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -55,6 +58,15 @@ fun PixelWatermarkTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = GoogleSansTypography,
-        content = content,
-    )
+    ) {
+        // A root Surface gives every screen the right content colour, including the
+        // screens that do not build their own Scaffold.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            content()
+        }
+    }
 }

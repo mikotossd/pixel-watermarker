@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
+import com.pixelwatermarker.app.R
 import com.pixelwatermarker.app.model.PhotoMetadata
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -35,8 +36,7 @@ class ExifReader(private val context: Context) {
 
         val focal35 = exif.getAttributeInt("FocalLengthIn35mmFilm", 0)
         val focalMm = rational(exif.getAttribute(ExifInterface.TAG_FOCAL_LENGTH))
-        val lensModel = exif.getAttribute("LensModel")?.trim()?.takeIf { it.isNotEmpty() }
-        val lens = describeLens(lensModel, focal35, focalMm)
+        val lens = describeLens(focal35, focalMm)
 
         val aperture = rational(exif.getAttribute(ExifInterface.TAG_F_NUMBER))
         val shutter = rational(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME))
@@ -94,18 +94,22 @@ class ExifReader(private val context: Context) {
         }
     }
 
-    private fun describeLens(lensModel: String?, focal35: Int, focalMm: Double?): String {
-        if (!lensModel.isNullOrBlank() && lensModel.length <= 22) return lensModel
-        val label = when {
-            focal35 in 1..17 -> "超广角"
-            focal35 in 18..35 -> "广角"
-            focal35 in 36..85 -> "长焦"
-            focal35 > 85 -> "超长焦"
-            focalMm != null && focalMm < 3.0 -> "超广角"
-            focalMm != null && focalMm < 6.0 -> "广角"
-            focalMm != null -> "长焦"
-            else -> ""
+    /**
+     * Always a localised, generic description ("Wide · 24mm" / "广角 · 24mm") instead
+     * of the raw LensModel string, so the watermark never mixes languages.
+     */
+    private fun describeLens(focal35: Int, focalMm: Double?): String {
+        val labelRes = when {
+            focal35 in 1..17 -> R.string.lens_ultra_wide
+            focal35 in 18..35 -> R.string.lens_wide
+            focal35 in 36..85 -> R.string.lens_telephoto
+            focal35 > 85 -> R.string.lens_super_telephoto
+            focalMm == null -> 0
+            focalMm < 3.0 -> R.string.lens_ultra_wide
+            focalMm < 6.0 -> R.string.lens_wide
+            else -> R.string.lens_telephoto
         }
+        val label = if (labelRes != 0) context.getString(labelRes) else ""
         val mm = if (focal35 > 0) focal35 else focalMm?.roundToInt() ?: 0
         return when {
             label.isEmpty() && mm > 0 -> "${mm}mm"
