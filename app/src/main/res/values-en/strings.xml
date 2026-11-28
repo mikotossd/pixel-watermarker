@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Watermark</string>
+    <string name="app_tagline">Native-looking watermarks for Pixel photos</string>
+    <string name="app_privacy">Everything runs on-device. No photo ever leaves your phone.</string>
+
+    <string name="home_pick">Choose a photo</string>
+    <string name="home_pick_hint">Or share a photo from your gallery into Pixel Watermark</string>
+
+    <string name="editor_title">Watermark</string>
+    <string name="editor_style">Style</string>
+    <string name="style_floating">Floating</string>
+    <string name="style_footer">Footer bar</string>
+    <string name="style_floating_desc">White logo, model and signature over the photo</string>
+    <string name="style_footer_desc">A white information bar below the photo</string>
+
+    <string name="editor_logo">G mark</string>
+    <string name="logo_solid">Mono</string>
+    <string name="logo_color">Color</string>
+
+    <string name="editor_model">Device model</string>
+    <string name="editor_signature">Signature</string>
+    <string name="editor_signature_hint">e.g. @yourhandle</string>
+    <string name="editor_advanced">Shot details</string>
+    <string name="editor_left_title">Left title</string>
+    <string name="editor_left_subtitle">Left subtitle</string>
+    <string name="editor_right_title">Right title</string>
+    <string name="editor_right_subtitle">Right subtitle</string>
+
+    <string name="action_save">Save to gallery</string>
+    <string name="action_share">Share</string>
+    <string name="action_saved">Saved to gallery</string>
+    <string name="action_open">Open</string>
+    <string name="action_share_now">Share</string>
+    <string name="action_reset">Reset to photo data</string>
+    <string name="action_back">Back</string>
+    <string name="action_done">Done</string>
+    <string name="action_pick_again">Another photo</string>
+
+    <string name="loading">Rendering preview…</string>
+    <string name="error_decode">This photo could not be read.</string>
+    <string name="error_save">Could not save. Check available storage.</string>
+    <string name="untitled">Untitled</string>
+</resources>

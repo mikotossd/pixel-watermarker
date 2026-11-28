@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel 水印</string>
+    <string name="app_tagline">为 Pixel 照片加上原生质感水印</string>
+    <string name="app_privacy">全部处理都在本机完成，不上传任何照片。</string>
+
+    <string name="home_pick">选择照片</string>
+    <string name="home_pick_hint">也可以在图库中分享照片到「Pixel 水印」</string>
+
+    <string name="editor_title">编辑水印</string>
+    <string name="editor_style">水印样式</string>
+    <string name="style_floating">悬浮水印</string>
+    <string name="style_footer">底部留白</string>
+    <string name="style_floating_desc">白色 Logo、机型与签名，直接叠在画面底部</string>
+    <string name="style_footer_desc">在照片下方加一条白色信息栏</string>
+
+    <string name="editor_logo">G 标识</string>
+    <string name="logo_solid">纯色</string>
+    <string name="logo_color">四色</string>
+
+    <string name="editor_model">机型名称</string>
+    <string name="editor_signature">个性签名</string>
+    <string name="editor_signature_hint">例如 @你的社媒账号</string>
+    <string name="editor_advanced">拍摄信息</string>
+    <string name="editor_left_title">左侧主信息</string>
+    <string name="editor_left_subtitle">左侧副信息</string>
+    <string name="editor_right_title">右侧主信息</string>
+    <string name="editor_right_subtitle">右侧副信息</string>
+
+    <string name="action_save">保存到相册</string>
+    <string name="action_share">分享</string>
+    <string name="action_saved">已保存到相册</string>
+    <string name="action_open">打开</string>
+    <string name="action_share_now">分享</string>
+    <string name="action_reset">恢复照片信息</string>
+    <string name="action_back">返回</string>
+    <string name="action_done">完成</string>
+    <string name="action_pick_again">换一张</string>
+
+    <string name="loading">正在生成预览…</string>
+    <string name="error_decode">无法读取这张照片，请换一张试试。</string>
+    <string name="error_save">保存失败，请检查存储空间。</string>
+    <string name="untitled">未命名</string>
+</resources>
