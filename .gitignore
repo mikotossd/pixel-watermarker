@@ -25,3 +25,5 @@ tools/preview/out/
 
 # Docs / notes
 .obsidian/
+# On-device screenshots (may contain personal photos)
+docs/shots/
