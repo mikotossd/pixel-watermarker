@@ -25,6 +25,7 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.PixelWatermark"
             android:windowSoftInputMode="adjustResize">
 

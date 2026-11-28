@@ -109,7 +109,7 @@ fun LogoSelector(
     onSelect: (LogoVariant) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LogoChip(
             labelRes = R.string.logo_solid,
             iconRes = R.drawable.ic_google_g_mono,

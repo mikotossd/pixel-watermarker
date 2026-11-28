@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,11 @@ import com.pixelwatermarker.app.R
  * "choose a photo" button is never the only way in.
  */
 @Composable
-fun HomeScreen(onPickPhoto: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    onPickPhoto: () -> Unit,
+    onAbout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -93,7 +98,7 @@ fun HomeScreen(onPickPhoto: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(horizontal = 8.dp),
         )
 
-        Spacer(Modifier.height(56.dp))
+        Spacer(Modifier.height(40.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -109,6 +114,13 @@ fun HomeScreen(onPickPhoto: () -> Unit, modifier: Modifier = Modifier) {
                 text = stringResource(R.string.app_privacy),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = onAbout) {
+            Text(
+                text = stringResource(R.string.about_title),
+                style = MaterialTheme.typography.labelMedium,
             )
         }
     }

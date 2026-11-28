@@ -1,7 +1,9 @@
 package com.pixelwatermarker.app.data
 
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +52,28 @@ class ExifReaderTest {
         val metadata = ExifReader(RuntimeEnvironment.getApplication()).read(sampleUri("exif-sample.jpg"))
         assertEquals("Wide · 24mm", metadata.lens)
         assertEquals("Pixel 9 Pro XL · Wide · 24mm", metadata.leftTitleLine)
+    }
+
+    /** A camera that records OffsetTimeOriginal must be shown in the device timezone. */
+    @Test
+    fun convertsCaptureTimeToDeviceTimezone() {
+        val file = File.createTempFile("tz-sample", ".jpg")
+        javaClass.classLoader!!.getResourceAsStream("photos/exif-sample.jpg")!!.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        val exif = ExifInterface(file.path)
+        exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:11:28 19:21:05")
+        exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+08:00")
+        exif.saveAttributes()
+
+        val originalZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            val metadata = ExifReader(RuntimeEnvironment.getApplication()).read(Uri.fromFile(file))
+            assertEquals("2026.11.28  11:21", metadata.takenAt)
+        } finally {
+            TimeZone.setDefault(originalZone)
+        }
     }
 
     @Test

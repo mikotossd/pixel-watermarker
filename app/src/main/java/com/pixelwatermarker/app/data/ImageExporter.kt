@@ -14,10 +14,17 @@ import java.util.Locale
 /** Writes the finished bitmap into Pictures/PixelWatermarker without any storage permission. */
 object ImageExporter {
 
-    private const val ALBUM = "PixelWatermarker"
+    const val ALBUM = "PixelWatermarker"
 
-    fun save(context: Context, bitmap: Bitmap, source: Uri? = null): Uri? {
-        val fileName = "PXL_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
+    /** Everything the UI needs to tell the user where the file went. */
+    data class Result(val uri: Uri, val fileName: String, val width: Int, val height: Int) {
+        val sizeLabel: String get() = "${width}×$height"
+    }
+
+    fun save(context: Context, bitmap: Bitmap, source: Uri? = null): Result? {
+        // A clearly branded name: a watermark copy must never be mistaken for a camera original.
+        val fileName = "PixelWatermark_" +
+            SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -45,7 +52,7 @@ object ImageExporter {
                 @Suppress("DEPRECATION")
                 resolver.update(uri, done, null, null)
             }
-            uri
+            Result(uri, fileName, bitmap.width, bitmap.height)
         } catch (e: Exception) {
             try {
                 resolver.delete(uri, null, null)

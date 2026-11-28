@@ -12,7 +12,10 @@ import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import com.pixelwatermarker.app.R
 import com.pixelwatermarker.app.model.PhotoMetadata
-import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -94,7 +97,7 @@ class ExifReader(private val context: Context) {
             model = model,
             lens = lens,
             exposure = buildExposure(aperture, shutter, iso),
-            takenAt = formatDate(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)),
+            takenAt = formatDate(exif),
             coordinates = readCoordinates(exif).orEmpty(),
         )
     }
@@ -185,20 +188,52 @@ class ExifReader(private val context: Context) {
         return CoordinateFormatter.format(lat, lon)
     }
 
-    private fun formatDate(raw: String?): String {
-        if (raw.isNullOrBlank()) return ""
-        val patterns = listOf("yyyy:MM:dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy:MM:dd HH:mm")
-        for (pattern in patterns) {
+    /**
+     * EXIF has no timezone of its own: [ExifInterface.TAG_DATETIME_ORIGINAL] is the local
+     * wall clock of wherever the photo was taken. When the camera also wrote
+     * [ExifInterface.TAG_OFFSET_TIME_ORIGINAL] we convert to the device's timezone, which is
+     * what Google Photos shows - otherwise we print the wall clock unchanged.
+     */
+    private fun formatDate(exif: ExifInterface): String {
+        val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: exif.getAttribute(ExifInterface.TAG_DATETIME)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return ""
+        val wallClock = parseWallClock(raw) ?: return raw
+        val offset = parseUtcOffset(exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
+        val shown = if (offset != null) {
+            wallClock.atOffset(offset).atZoneSameInstant(ZoneId.systemDefault())
+        } else {
+            wallClock.atZone(ZoneId.systemDefault())
+        }
+        return shown.format(OUTPUT_DATE)
+    }
+
+    private fun parseWallClock(raw: String): LocalDateTime? {
+        for (pattern in DATE_PATTERNS) {
             try {
-                val parsed = SimpleDateFormat(pattern, Locale.US).parse(raw)
-                if (parsed != null) {
-                    return SimpleDateFormat("yyyy.MM.dd  HH:mm", Locale.US).format(parsed)
-                }
+                return LocalDateTime.parse(raw, DateTimeFormatter.ofPattern(pattern, Locale.US))
             } catch (ignored: Exception) {
                 // try the next pattern
             }
         }
-        return raw
+        return null
+    }
+
+    /** Accepts "+08:00", "+0800" and "-05:30". */
+    private fun parseUtcOffset(raw: String?): ZoneOffset? {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val normalized = if (OFFSET_WITHOUT_COLON.matches(text)) {
+            text.substring(0, 3) + ":" + text.substring(3)
+        } else {
+            text
+        }
+        return try {
+            ZoneOffset.of(normalized)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun rational(raw: String?): Double? {
@@ -218,4 +253,10 @@ class ExifReader(private val context: Context) {
 
     private fun trimZeros(value: String): String =
         if (value.contains('.')) value.trimEnd('0').trimEnd('.') else value
+
+    private companion object {
+        val DATE_PATTERNS = listOf("yyyy:MM:dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy:MM:dd HH:mm")
+        val OUTPUT_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm", Locale.US)
+        val OFFSET_WITHOUT_COLON = Regex("^[+-]\\d{4}$")
+    }
 }

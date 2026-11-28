@@ -25,6 +25,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A snackbar with an optional follow-up action the UI knows how to dispatch. */
+enum class SnackAction { OPEN, SAVE_ANYWAY, UNDO_RESET }
+
+data class Snack(val text: String, val action: SnackAction? = null)
+
 data class EditorUiState(
     val photoUri: Uri? = null,
     val metadata: PhotoMetadata = PhotoMetadata.EMPTY,
@@ -33,8 +38,10 @@ data class EditorUiState(
     val previewAspect: Float = 0.75f,
     val loading: Boolean = false,
     val saving: Boolean = false,
-    val message: String? = null,
+    /** True once the user changed anything that would be lost on back. */
+    val dirty: Boolean = false,
     val savedUri: Uri? = null,
+    val snack: Snack? = null,
 ) {
     val hasPhoto: Boolean get() = photoUri != null
 }
@@ -58,6 +65,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var previewJob: Job? = null
     private var loadJob: Job? = null
 
+    /** Identity of the last exported result, so repeat saves can be called out. */
+    private var lastSavedKey: String? = null
+
+    /** Snapshot taken by "reset shot details" so it can be undone. */
+    private var undoSpec: WatermarkSpec? = null
+
     init {
         _state.update {
             it.copy(
@@ -73,8 +86,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openPhoto(uri: Uri) {
         loadJob?.cancel()
+        previewJob?.cancel()
+        lastSavedKey = null
+        undoSpec = null
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, message = null, savedUri = null) }
+            _state.update { it.copy(loading = true, snack = null, savedUri = null, dirty = false) }
             val loaded = withContext(Dispatchers.IO) {
                 val metadata = exifReader.read(uri)
                 val bitmap = PhotoBitmaps.decodePreview(getApplication(), uri)
@@ -83,7 +99,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val (metadata, bitmap) = loaded
             if (bitmap == null) {
                 _state.update {
-                    it.copy(loading = false, message = getApplication<Application>().getString(R.string.error_decode))
+                    it.copy(
+                        loading = false,
+                        snack = Snack(getApplication<Application>().getString(R.string.error_decode)),
+                    )
                 }
                 return@launch
             }
@@ -95,6 +114,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     spec = specFor(metadata, current.spec),
                     loading = false,
                     preview = null,
+                    dirty = false,
                     previewAspect = bitmap.width.toFloat() / bitmap.height.toFloat(),
                 )
             }
@@ -105,32 +125,32 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun setStyle(style: WatermarkStyle) {
         if (_state.value.spec.style == style) return
         settings.style = style
-        _state.update { it.copy(spec = it.spec.copy(style = style)) }
+        _state.update { it.copy(spec = it.spec.copy(style = style), dirty = true) }
         requestPreview()
     }
 
     fun setLogo(logo: LogoVariant) {
         if (_state.value.spec.logo == logo) return
         settings.logo = logo
-        _state.update { it.copy(spec = it.spec.copy(logo = logo)) }
+        _state.update { it.copy(spec = it.spec.copy(logo = logo), dirty = true) }
         requestPreview()
     }
 
     fun setTextColor(color: Int) {
         if (_state.value.spec.textColor == color) return
         settings.textColorHex = formatHexColor(color)
-        _state.update { it.copy(spec = it.spec.copy(textColor = color)) }
+        _state.update { it.copy(spec = it.spec.copy(textColor = color), dirty = true) }
         requestPreview()
     }
 
     fun setModel(value: String) {
-        _state.update { it.copy(spec = it.spec.copy(model = value)) }
+        _state.update { it.copy(spec = it.spec.copy(model = value), dirty = true) }
         requestPreview()
     }
 
     fun setSignature(value: String) {
         settings.signature = value
-        _state.update { it.copy(spec = it.spec.copy(signature = value)) }
+        _state.update { it.copy(spec = it.spec.copy(signature = value), dirty = true) }
         requestPreview()
     }
 
@@ -142,20 +162,49 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setRightSubtitle(value: String) = updateFooter { it.copy(rightSubtitle = value) }
 
-    /** Puts every text line back to what the photo's EXIF says. */
+    /** Puts the per-photo lines back to what the EXIF says, and offers one undo. */
     fun resetToPhotoData() {
         val metadata = _state.value.metadata
-        _state.update { it.copy(spec = specFor(metadata, it.spec)) }
+        val previous = _state.value.spec
+        val restored = specFor(metadata, previous)
+        if (restored == previous) {
+            _state.update { it.copy(snack = Snack(getApplication<Application>().getString(R.string.reset_done))) }
+            return
+        }
+        undoSpec = previous
+        _state.update {
+            it.copy(
+                spec = restored,
+                dirty = true,
+                snack = Snack(
+                    getApplication<Application>().getString(R.string.reset_done),
+                    SnackAction.UNDO_RESET,
+                ),
+            )
+        }
         requestPreview()
     }
 
-    fun save() {
+    fun undoReset() {
+        val spec = undoSpec ?: return
+        undoSpec = null
+        _state.update { it.copy(spec = spec, snack = null) }
+        requestPreview()
+    }
+
+    fun save(force: Boolean = false) {
         val uri = _state.value.photoUri ?: return
         if (_state.value.saving) return
         val spec = _state.value.spec
+        val key = contentKey(uri, spec)
+        val app = getApplication<Application>()
+        if (!force && key == lastSavedKey) {
+            _state.update { it.copy(snack = Snack(app.getString(R.string.duplicate_message), SnackAction.SAVE_ANYWAY)) }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
-            val saved = withContext(Dispatchers.Default) {
+            val result = withContext(Dispatchers.Default) {
                 val source = try {
                     PhotoBitmaps.decodeForExport(getApplication(), uri)
                 } catch (e: OutOfMemoryError) {
@@ -168,23 +217,41 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     null
                 } ?: return@withContext null
                 source.recycle()
-                val result = ImageExporter.save(getApplication(), rendered, uri)
+                val saved = ImageExporter.save(getApplication(), rendered, uri)
                 rendered.recycle()
-                result
+                saved
             }
+            if (result == null) {
+                _state.update {
+                    it.copy(saving = false, snack = Snack(app.getString(R.string.error_save)))
+                }
+                return@launch
+            }
+            lastSavedKey = key
             _state.update {
                 it.copy(
                     saving = false,
-                    savedUri = saved,
-                    message = if (saved == null) {
-                        getApplication<Application>().getString(R.string.error_save)
-                    } else {
-                        null
-                    },
+                    savedUri = result.uri,
+                    dirty = false,
+                    snack = Snack(
+                        app.getString(R.string.saved_message, result.fileName, result.sizeLabel),
+                        SnackAction.OPEN,
+                    ),
                 )
             }
         }
     }
+
+    fun closePhoto() {
+        loadJob?.cancel()
+        previewJob?.cancel()
+        previewSource = null
+        undoSpec = null
+        lastSavedKey = null
+        _state.update { EditorUiState(spec = it.spec.copy(signature = settings.signature)) }
+    }
+
+    fun consumeSnack() = _state.update { it.copy(snack = null) }
 
     /**
      * Re-reads EXIF after ACCESS_MEDIA_LOCATION is granted. Only fills lines the user has
@@ -210,32 +277,30 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun closePhoto() {
-        loadJob?.cancel()
-        previewJob?.cancel()
-        previewSource = null
-        _state.update { EditorUiState(spec = it.spec.copy(signature = settings.signature)) }
-    }
-
-    fun consumeSaved() = _state.update { it.copy(savedUri = null) }
-
-    fun consumeMessage() = _state.update { it.copy(message = null) }
-
     // ---------------------------------------------------------------- internals
 
     private fun updateFooter(transform: (WatermarkSpec) -> WatermarkSpec) {
-        _state.update { it.copy(spec = transform(it.spec)) }
+        _state.update { it.copy(spec = transform(it.spec), dirty = true) }
         requestPreview()
     }
 
+    /**
+     * Per-photo lines always come from this photo's EXIF (never from the previous one);
+     * only the user's global defaults (style, G mark, signature, colour) carry over.
+     */
     private fun specFor(metadata: PhotoMetadata, current: WatermarkSpec): WatermarkSpec = current.copy(
-        model = metadata.modelLine.ifBlank { current.model },
-        leftTitle = metadata.leftTitleLine.ifBlank { current.leftTitle },
-        leftSubtitle = metadata.takenAt.ifBlank { current.leftSubtitle },
-        rightTitle = metadata.rightTitleLine.ifBlank { current.rightTitle },
-        rightSubtitle = metadata.coordinates.ifBlank { current.rightSubtitle },
+        model = metadata.modelLine,
+        leftTitle = metadata.leftTitleLine,
+        leftSubtitle = metadata.takenAt,
+        rightTitle = metadata.rightTitleLine,
+        rightSubtitle = metadata.coordinates,
         signature = settings.signature,
+        style = settings.style,
+        logo = settings.logo,
+        textColor = parseHexColor(settings.textColorHex) ?: current.textColor,
     )
+
+    private fun contentKey(uri: Uri, spec: WatermarkSpec): String = uri.toString() + "|" + spec.hashCode()
 
     /**
      * Renders the preview off the main thread. Calls are debounced and the previous

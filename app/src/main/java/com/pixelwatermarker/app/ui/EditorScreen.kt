@@ -1,5 +1,6 @@
 package com.pixelwatermarker.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,7 +44,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +97,9 @@ fun EditorScreen(
     onShare: () -> Unit,
 ) {
     val keyboardOpen = WindowInsets.isImeVisible
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val attemptClose = { if (state.dirty) confirmDiscard = true else onBack() }
+    BackHandler { attemptClose() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -101,7 +109,7 @@ fun EditorScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = attemptClose) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.action_back),
@@ -130,10 +138,18 @@ fun EditorScreen(
                 saving = state.saving,
                 enabled = state.preview != null,
                 onSave = onSave,
-                onShare = onShare,
             )
         },
     ) { innerPadding ->
+        if (confirmDiscard) {
+            DiscardDialog(
+                onDiscard = {
+                    confirmDiscard = false
+                    onBack()
+                },
+                onDismiss = { confirmDiscard = false },
+            )
+        }
         Column(
             modifier = Modifier
                 .padding(innerPadding)
@@ -153,7 +169,7 @@ fun EditorScreen(
                 modifier = if (keyboardOpen) {
                     Modifier.weight(1f)
                 } else {
-                    Modifier.heightIn(max = 320.dp)
+                    Modifier.heightIn(max = 400.dp)
                 },
                 onStyleChange = onStyleChange,
                 onLogoChange = onLogoChange,
@@ -168,6 +184,21 @@ fun EditorScreen(
             )
         }
     }
+}
+
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.discard_title)) },
+        text = { Text(stringResource(R.string.discard_message)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.discard_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -225,28 +256,16 @@ private fun ControlsPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            SectionLabel(text = stringResource(R.string.editor_style))
-            Spacer(Modifier.height(8.dp))
             StyleSelector(selected = state.spec.style, onSelect = onStyleChange)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(
-                    if (state.spec.style == WatermarkStyle.FLOATING) {
-                        R.string.style_floating_desc
-                    } else {
-                        R.string.style_footer_desc
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
 
-            Spacer(Modifier.height(16.dp))
-            SectionLabel(text = stringResource(R.string.editor_logo))
-            Spacer(Modifier.height(8.dp))
-            LogoSelector(selected = state.spec.logo, onSelect = onLogoChange)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel(text = stringResource(R.string.editor_logo))
+                Spacer(Modifier.width(12.dp))
+                LogoSelector(selected = state.spec.logo, onSelect = onLogoChange)
+            }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             if (state.spec.style == WatermarkStyle.FLOATING) {
                 EditorField(
                     value = state.spec.model,
@@ -354,7 +373,7 @@ private fun EditorField(
 }
 
 @Composable
-private fun SaveBar(saving: Boolean, enabled: Boolean, onSave: () -> Unit, onShare: () -> Unit) {
+private fun SaveBar(saving: Boolean, enabled: Boolean, onSave: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
@@ -394,17 +413,6 @@ private fun SaveBar(saving: Boolean, enabled: Boolean, onSave: () -> Unit, onSha
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
-            }
-            FilledTonalIconButton(
-                onClick = onShare,
-                enabled = enabled && !saving,
-                modifier = Modifier.size(54.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_share),
-                    contentDescription = stringResource(R.string.action_share),
-                    modifier = Modifier.size(22.dp),
-                )
             }
         }
     }

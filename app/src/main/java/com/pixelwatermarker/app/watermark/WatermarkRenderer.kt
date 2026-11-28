@@ -63,7 +63,10 @@ class WatermarkRenderer(context: Context) {
         val signatureSize = modelSize * 0.66f
         val gapLogoToModel = logoSize * 0.18f
         val gapModelToSignature = modelSize * 0.26f
-        val bottomInset = (w * 0.052f).coerceAtMost(height * 0.12f)
+        // A real margin on tall portraits too: 5.2% of the width, never less than 4.5%
+        // of the height, capped so landscape shots do not drift up the frame.
+        val bottomInset = maxOf(w * 0.052f, height * 0.045f)
+            .coerceAtMost(minOf(height * 0.10f, w * 0.10f))
         val shadowRadius = (w * 0.006f).coerceIn(2f, 28f)
 
         val textColor = spec.textColor
