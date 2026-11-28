@@ -1,0 +1,120 @@
+# Pixel 水印 · Pixel Watermarker
+
+给 Google Pixel 系列照片加「原生质感」水印的轻量 Android 小工具。两种样式、一次点击、全程本地处理。
+
+![悬浮水印](docs/preview-floating.png)
+![底部留白](docs/preview-footer.png)
+
+---
+
+## 一、先说用户：怎样才会想用、才会觉得好用
+
+写代码之前先想清楚三件事：**打开成本、决策成本、回头成本**。
+
+| 顾虑 | 设计上的回答 |
+| --- | --- |
+| 「是不是又要注册/连网/传云端？」 | 无账号、无网络权限、无广告，照片只在手机上处理，首页直接写清楚。 |
+| 「选图要跳好几层吧？」 | 打开就是「选择照片」；更快的路径是**在图库/相机里直接把照片分享到本应用**，落地即编辑。 |
+| 「水印参数要我自己填？」 | 机型、镜头、光圈快门 ISO、拍摄时间、经纬度全部从 EXIF 自动读，**什么都不改也能直接保存**。 |
+| 「每次都要重新设？」 | 样式、G 标识（纯色/四色）、个性签名会记住，换一张照片不用重来。 |
+| 「预览和成品不一样吧？」 | 预览和导出走**同一个渲染器**，像素级一致。 |
+| 「保存完还得去相册翻？」 | 保存后 Snackbar 直接给「打开」，标题栏的分享按钮保存后立刻调起分享。 |
+| 「工具别太重。」 | 单 Activity、无导航库、无图片加载库、无网络库；冷启动只加载一张位图。 |
+
+动线（最省事的路径只有 2 步）：
+
+```
+图库 → 分享到「Pixel 水印」 → 点「保存到相册」
+```
+
+从应用内进入也只有 3 步：选图 →（可选：换样式/改签名）→ 保存。
+
+---
+
+## 二、两种水印
+
+### 1. 悬浮水印（对应参考图一）
+
+透明叠加、无白边无黑框，画面正下方居中三层堆叠：
+
+1. Google「G」标识（纯色 / 四色二选一）
+2. 机型名称，Google Sans Medium，白色
+3. 个性签名，更小字号，白色 + 字距
+
+尺寸全部按照片宽度等比推导（Logo ≈ 7.4% 宽、机型 ≈ 3.35% 宽），12MP 和 50MP 出来的观感一致；白色文字带柔和投影，保证在亮背景下仍可读（不引入任何边框）。
+
+### 2. 底部留白（对应参考图二）
+
+照片下方追加一条纯白信息栏（高度 ≈ 图片宽度 × 12.8%）：
+
+- 左栏：第一行黑色加粗「机型 · 镜头 · 等效焦距」，第二行浅灰「拍摄时间」
+- 中间锚点：G 标识 + 一条浅灰竖分割线
+- 右栏：第一行黑色加粗「f/1.68 · 1/120s · ISO 320」，第二行浅灰「纬度 经度」
+
+两栏与竖向锚点都做了重新排版：文字过长会先缩字号再省略，不会顶出安全区。
+
+---
+
+## 三、实现
+
+### 架构（MVVM）
+
+```
+ui/                 Compose 界面（Material 3）+ EditorViewModel（StateFlow 单一状态源）
+watermark/          WatermarkRenderer（纯函数式渲染）、GoogleLogo（官方 G 路径）
+data/               ExifReader、PhotoBitmaps（解码/旋转/降采样）、ImageExporter、SettingsRepository
+model/              WatermarkSpec、PhotoMetadata、样式枚举
+```
+
+- **View**：Compose + Material 3，Android 12 及以上自动使用 Material You 动态取色，字体统一 Google Sans。
+- **ViewModel**：持有 `StateFlow<EditorUiState>`，所有用户动作（选图、切换样式、改字、保存、分享）都是它的方法；渲染在 `Dispatchers.Default` 上执行并做防抖 + 取消，快速输入不会堆积任务。
+- **Model/Data**：EXIF 解析、位图解码、MediaStore 写入、偏好持久化，全部与 UI 解耦，可单测。
+
+### 关键细节
+
+- **零权限**：读图用系统 Photo Picker（`PickVisualMedia`），写图用 MediaStore 自己的 `IS_PENDING` 插入，`AndroidManifest.xml` 里没有任何权限声明。
+- **内存安全**：预览按 1600px 长边降采样；导出按 `Runtime.maxMemory` 预算计算最大可解码像素，50MP 原图在 16GB 机型上可直接出图，内存不足时自动降采样而不是崩溃。
+- **方向正确**：EXIF Orientation（含翻转/转置 8 种）都在解码后应用，导出不会出现躺倒的照片。
+- **字体**：Google Sans Regular / Medium / Bold（由 fonts.googleapis.com 的 v76 变量字体静态化成 TTF 后打包），正文与数字全部走这款字体；中文自动回退系统 CJK 字形。
+- **图标**：全部来自 <https://fonts.google.com/icons> 的 Material Symbols Rounded（矢量，见 `tools/fetch_icons.py`）；G 标识使用官方 G 的四段路径，纯色与四色由同一几何绘制（`tools/build_logo_assets.py` 生成）。
+
+---
+
+## 四、构建
+
+环境：JDK 17+、Android SDK Platform 35、Build-Tools 36.1.0（已验证 Gradle 8.13 / AGP 8.7.3 / Kotlin 2.0.21）。
+
+```bash
+./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease    # 用 debug 签名，便于个人侧载
+./gradlew :app:testDebugUnitTest   # Robolectric 渲染测试
+```
+
+也可以用 Android Studio 直接打开工程根目录（已内置 Gradle Wrapper）。
+
+### 安装到手机
+
+```bash
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+### 测试产物
+
+`./gradlew :app:testDebugUnitTest` 会用**真实渲染器**在 JVM 上出图（Robolectric 原生图形），输出到 `app/build/preview/`：三种样例照片 × 悬浮/留白 × 纯色/四色，以及白底极限场景，用来回归排版与对比度。
+
+---
+
+## 五、素材与许可
+
+| 素材 | 来源 | 说明 |
+| --- | --- | --- |
+| Google Sans | fonts.googleapis.com（v76 变量字体静态化） | Google 专有字体，仅随本应用个人使用 |
+| Material Symbols Rounded | google/material-design-icons（fonts.google.com/icons） | Apache License 2.0 |
+| Google「G」标识 | Wikimedia Commons（四色 G） | Google 商标，仅用于生成本工具的水印 |
+| 示例照片 | picsum.photos | Unsplash License，仅用于测试 |
+
+## 六、已知取舍
+
+- 悬浮样式按需求为**纯白无边框**，遇到纯白背景（雪景、白墙）对比度天然偏低；需要绝对可读时切换到「底部留白」即可。
+- 中文文案由系统 CJK 字体回退渲染，与 Google Sans 的拉丁字形会有细微差异。
+- 一次处理一张照片，没有批量队列：这是为了把动线压到最短，批量需求可以后续再加。
