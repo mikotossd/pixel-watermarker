@@ -58,12 +58,12 @@ class WatermarkRenderer(context: Context) {
         val gapLogoToModel = logoSize * 0.18f
         val gapModelToSignature = modelSize * 0.26f
         val bottomInset = (w * 0.052f).coerceAtMost(height * 0.12f)
-        val shadowRadius = (w * 0.0032f).coerceIn(1.5f, 16f)
+        val shadowRadius = (w * 0.006f).coerceIn(2f, 28f)
 
         val model = fit(spec.model.trim(), w * 0.84f, modelSize, mediumTypeface, Color.WHITE, 0.012f, truncate = false)
         val signature = fit(spec.signature.trim(), w * 0.72f, signatureSize, regularTypeface, Color.WHITE, 0.055f, truncate = false)
-        model.paint.setShadowLayer(shadowRadius, 0f, shadowRadius * 0.30f, Color.argb(110, 0, 0, 0))
-        signature.paint.setShadowLayer(shadowRadius * 0.85f, 0f, shadowRadius * 0.26f, Color.argb(110, 0, 0, 0))
+        model.paint.setShadowLayer(shadowRadius, 0f, shadowRadius * 0.35f, Color.argb(200, 0, 0, 0))
+        signature.paint.setShadowLayer(shadowRadius * 0.85f, 0f, shadowRadius * 0.30f, Color.argb(200, 0, 0, 0))
 
         val modelVisible = model.text.isNotEmpty()
         val signatureVisible = signature.text.isNotEmpty()
@@ -76,7 +76,7 @@ class WatermarkRenderer(context: Context) {
 
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            setShadowLayer(shadowRadius, 0f, shadowRadius * 0.35f, Color.argb(100, 0, 0, 0))
+            setShadowLayer(shadowRadius, 0f, shadowRadius * 0.35f, Color.argb(190, 0, 0, 0))
         }
         GoogleLogo.draw(
             canvas = canvas,
@@ -120,7 +120,7 @@ class WatermarkRenderer(context: Context) {
         val rowGap = titleSize * 0.20f
 
         // Centre anchor: G mark + hairline divider.
-        val logoSize = (barHeight * 0.40f).coerceAtLeast(18f)
+        val logoSize = (barHeight * 0.38f).coerceAtLeast(18f)
         val dividerWidth = (w * 0.0009f).coerceAtLeast(1.5f)
         val logoToDivider = logoSize * 0.34f
         val groupWidth = logoSize + logoToDivider + dividerWidth

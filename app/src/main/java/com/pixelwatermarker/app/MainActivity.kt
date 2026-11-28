@@ -116,6 +116,7 @@ private fun AppRoot(viewModel: EditorViewModel) {
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
+        shareAfterSave = false
         snackbarHostState.showSnackbar(message)
         viewModel.consumeMessage()
     }

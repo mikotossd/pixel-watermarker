@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.pixelwatermarker.app.model.PhotoMetadata
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -181,7 +180,4 @@ class ExifReader(private val context: Context) {
 
     private fun trimZeros(value: String): String =
         if (value.contains('.')) value.trimEnd('0').trimEnd('.') else value
-
-    private fun nowFallback(): String =
-        SimpleDateFormat("yyyy.MM.dd  HH:mm", Locale.US).format(Date())
 }
