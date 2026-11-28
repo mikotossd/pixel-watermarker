@@ -37,7 +37,7 @@
     <string name="action_reset">Reset shot details</string>
     <string name="action_undo">Undo</string>
     <string name="action_save_anyway">Save anyway</string>
-    <string name="saved_message">Saved to Pictures/PixelWatermarker/%1$s (%2$s)</string>
+    <string name="saved_message">Saved to camera roll: %1$s (%2$s)</string>
     <string name="duplicate_message">This photo was already saved with the same content</string>
     <string name="reset_done">Shot details restored</string>
     <string name="discard_title">Discard changes?</string>

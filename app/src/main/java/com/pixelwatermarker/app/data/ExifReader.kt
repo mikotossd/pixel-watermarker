@@ -98,6 +98,7 @@ class ExifReader(private val context: Context) {
             lens = lens,
             exposure = buildExposure(aperture, shutter, iso),
             takenAt = formatDate(exif),
+            takenAtMillis = captureMillis(exif),
             coordinates = readCoordinates(exif).orEmpty(),
         )
     }
@@ -110,6 +111,7 @@ class ExifReader(private val context: Context) {
         lens = preferred.lens.ifBlank { fallback.lens },
         exposure = preferred.exposure.ifBlank { fallback.exposure },
         takenAt = preferred.takenAt.ifBlank { fallback.takenAt },
+        takenAtMillis = preferred.takenAtMillis.takeIf { it > 0 } ?: fallback.takenAtMillis,
         coordinates = preferred.coordinates.ifBlank { fallback.coordinates },
     )
 
@@ -200,14 +202,26 @@ class ExifReader(private val context: Context) {
             ?.takeIf { it.isNotEmpty() }
             ?: exif.getAttribute(ExifInterface.TAG_DATETIME)?.trim()?.takeIf { it.isNotEmpty() }
             ?: return ""
-        val wallClock = parseWallClock(raw) ?: return raw
+        val shown = captureTime(exif) ?: return raw
+        return shown.format(OUTPUT_DATE)
+    }
+
+    /** Capture instant in epoch millis, or 0 when the file has no usable date. */
+    private fun captureMillis(exif: ExifInterface): Long = captureTime(exif)?.toInstant()?.toEpochMilli() ?: 0L
+
+    private fun captureTime(exif: ExifInterface): java.time.ZonedDateTime? {
+        val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: exif.getAttribute(ExifInterface.TAG_DATETIME)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
+        val wallClock = parseWallClock(raw) ?: return null
         val offset = parseUtcOffset(exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
-        val shown = if (offset != null) {
+        return if (offset != null) {
             wallClock.atOffset(offset).atZoneSameInstant(ZoneId.systemDefault())
         } else {
             wallClock.atZone(ZoneId.systemDefault())
         }
-        return shown.format(OUTPUT_DATE)
     }
 
     private fun parseWallClock(raw: String): LocalDateTime? {

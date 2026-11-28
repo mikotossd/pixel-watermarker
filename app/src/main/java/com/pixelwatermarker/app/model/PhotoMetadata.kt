@@ -11,6 +11,8 @@ data class PhotoMetadata(
     val lens: String = "",
     val exposure: String = "",
     val takenAt: String = "",
+    /** Capture time in epoch millis (0 when unknown); used for the MediaStore row. */
+    val takenAtMillis: Long = 0L,
     val coordinates: String = "",
 ) {
     /** Floating style: second layer text. */

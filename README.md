@@ -80,6 +80,7 @@ model/              WatermarkSpec、PhotoMetadata、样式枚举
 - **几乎零权限**：读图用系统 Photo Picker（`PickVisualMedia`），写图用 MediaStore 的 `IS_PENDING` 插入。唯一声明的权限是 `ACCESS_MEDIA_LOCATION`——Android 10 起会**默认抹掉照片里的 GPS**，没有它水印右侧的经纬度永远是空的；它只解锁照片内的位置元数据，不涉及设备定位。此外，系统相册选择器（Photo Picker）只有在**启动时显式请求位置元数据**的情况下才会返回未脱敏的原图，所以选图用的是带 `android.provider.extra.REQUEST_LOCATION_METADATA_ACCESS` 的 `ACTION_PICK_IMAGES`，选择器里会显示「Location included」并让用户决定是否共享该照片的位置。拒绝也不影响其它功能。
 - **内存安全**：预览按 1600px 长边降采样；导出按 `Runtime.maxMemory` 预算计算最大可解码像素，50MP 原图在 16GB 机型上可直接出图，内存不足时自动降采样而不是崩溃。
 - **方向正确**：EXIF Orientation（含翻转/转置 8 种）都在解码后应用，导出不会出现躺倒的照片。
+- **保存位置**：写入 `DCIM/Camera/`（相机胶卷）。原因是 Google Photos 的「照片」主页只显示已备份的文件夹，而 Pixel 出厂只把相机胶卷放进备份范围；`Pictures/任何子目录`、甚至 `DCIM/某某子目录` 默认都不在范围内，存进去只能去「合集 → 本机」里找。代价是水印副本会出现在相机胶卷/相机应用的缩略图里，用 `PixelWatermark_` 文件名前缀区分。
 - **元数据不丢**：导出时把原片的拍摄时间、机型、光圈/快门/ISO、焦距、GPS 一并写回新 JPEG（方向归一为 1，像素尺寸更新为含水印栏的尺寸），所以相册里看到的日期和位置仍然是拍摄时的。
 - **字体**：Google Sans Regular / Medium / Bold（由 fonts.googleapis.com 的 v76 变量字体静态化成 TTF 后打包），正文与数字全部走这款字体；中文自动回退系统 CJK 字形。
 - **应用图标**：自绘 SVG（`docs/icon.svg`，由 `tools/build_app_icon.py` 生成）。主体是 Google Photos 的四色 pinwheel（照片），下方两条同色系说明线代表水印里的「机型 / 签名」；自适应图标分背景（浅色径向渐变）、前景、单色主题层三张矢量图。
@@ -120,7 +121,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 | 1 | 分享进入不加载图片（P0） | 冷启动时读取 activity intent（之前只在 `onNewIntent` 处理），并兼容 `EXTRA_STREAM` 的 Uri / ArrayList / ClipData 三种形态；解析失败会弹出「无法读取这张照片」。 |
 | 2 | 返回即丢编辑（P0） | 有未保存修改时，返回箭头与系统返回手势都先弹「放弃修改？」确认；确认后才回首页，不再直接退出应用。 |
 | 3 | Signature 被保存条压住（P1） | 面板改为紧凑布局（G 标识与标题同行、去掉样式说明行），可视高度 400dp，Floating 下 Signature / 颜色 / Reset 全部可见。 |
-| 4 | 保存产物命名与重复（P1） | 文件名改为 `PixelWatermark_yyyyMMdd_HHmmss.jpg`；提示里带相册路径、文件名与实际像素；同一张图同内容重复保存会提示，并提供「再存一份」。 |
+| 4 | 保存产物命名与重复（P1） | 文件名改为 `PixelWatermark_yyyyMMdd_HHmmss.jpg`；提示里带保存位置、文件名与实际像素；同一张图同内容重复保存会提示，并提供「再存一份」。 |
 | 5 | 导出尺寸不告知（P1） | 保存提示回显实际分辨率（如 `4080×3619`）。导出仍按内存预算降采样，避免 50MP 原图 OOM。 |
 | 6 | 水印时间与相册不一致（P1） | 读取 `OffsetTimeOriginal` 并换算到设备时区（无该字段时按本地墙上时间输出），与系统相册一致。 |
 | 7 | 设置沿用 / Reset 语义（P2） | 换图时只沿用全局默认（样式 / G 标识 / 签名 / 颜色），型号、日期、曝光、经纬度一律取本图 EXIF，不再继承上一张；Reset 改名「仅恢复照片信息」并支持撤销。 |

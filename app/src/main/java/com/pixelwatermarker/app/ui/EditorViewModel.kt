@@ -217,7 +217,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     null
                 } ?: return@withContext null
                 source.recycle()
-                val saved = ImageExporter.save(getApplication(), rendered, uri)
+                val saved = ImageExporter.save(
+                    context = getApplication(),
+                    bitmap = rendered,
+                    source = uri,
+                    takenAtMillis = _state.value.metadata.takenAtMillis,
+                )
                 rendered.recycle()
                 saved
             }
