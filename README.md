@@ -51,7 +51,7 @@
 - 中间锚点：G 标识 + 一条浅灰竖分割线
 - 右栏：第一行黑色加粗「f/1.68 · 1/120s · ISO 320」，第二行浅灰「纬度 经度」
 
-两栏与竖向锚点都做了重新排版：文字过长会先缩字号再省略，不会顶出安全区。
+两栏与竖向锚点都做了重新排版：优先整体缩字号（两栏共用同一字号，基线永远对齐）；仍然放不下时标题自动折成两行、白色信息栏随之增高，不会出现「文字被截断」；最后才省略号收尾。
 
 ---
 
@@ -72,7 +72,7 @@ model/              WatermarkSpec、PhotoMetadata、样式枚举
 
 ### 关键细节
 
-- **零权限**：读图用系统 Photo Picker（`PickVisualMedia`），写图用 MediaStore 自己的 `IS_PENDING` 插入，`AndroidManifest.xml` 里没有任何权限声明。
+- **几乎零权限**：读图用系统 Photo Picker（`PickVisualMedia`），写图用 MediaStore 的 `IS_PENDING` 插入。唯一声明的权限是 `ACCESS_MEDIA_LOCATION`——Android 10 起会**默认抹掉照片里的 GPS**，没有它水印右侧的经纬度永远是空的；它只解锁照片内的位置元数据，不涉及设备定位。拒绝也不影响其它功能。
 - **内存安全**：预览按 1600px 长边降采样；导出按 `Runtime.maxMemory` 预算计算最大可解码像素，50MP 原图在 16GB 机型上可直接出图，内存不足时自动降采样而不是崩溃。
 - **方向正确**：EXIF Orientation（含翻转/转置 8 种）都在解码后应用，导出不会出现躺倒的照片。
 - **字体**：Google Sans Regular / Medium / Bold（由 fonts.googleapis.com 的 v76 变量字体静态化成 TTF 后打包），正文与数字全部走这款字体；中文自动回退系统 CJK 字形。

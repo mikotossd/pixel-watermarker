@@ -68,6 +68,22 @@ class WatermarkPreviewTest {
                 ),
             )
             write(sample + "-footer-color", footer)
+
+            if (sample == "portrait") {
+                val longFooter = renderer.render(
+                    source,
+                    WatermarkSpec(
+                        style = WatermarkStyle.FOOTER,
+                        logo = LogoVariant.COLOR,
+                        model = "Pixel 9 Pro XL",
+                        leftTitle = "Pixel 9 Pro XL · Ultra wide · 13mm · HDR+ · Night Sight",
+                        leftSubtitle = "2026.11.28  18:47",
+                        rightTitle = "f/1.7 · 1/8s · ISO 3200",
+                        rightSubtitle = "22.31930°N  114.16940°E",
+                    ),
+                )
+                write(sample + "-footer-long-text", longFooter)
+            }
         }
     }
 

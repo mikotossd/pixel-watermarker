@@ -1,8 +1,10 @@
 package com.pixelwatermarker.app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pixelwatermarker.app.ui.EditorScreen
 import com.pixelwatermarker.app.ui.EditorViewModel
@@ -101,6 +104,26 @@ private fun AppRoot(viewModel: EditorViewModel) {
     }
     val pickPhoto: () -> Unit = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    // GPS tags inside photos are redacted until this permission is granted, so ask once
+    // per session and re-read the metadata when the user allows it.
+    var askedForLocation by remember { mutableStateOf(false) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) viewModel.refreshMetadata() }
+    LaunchedEffect(state.hasPhoto) {
+        if (!state.hasPhoto || askedForLocation) return@LaunchedEffect
+        askedForLocation = true
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_MEDIA_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.refreshMetadata()
+        } else {
+            locationLauncher.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        }
     }
 
     LaunchedEffect(state.savedUri) {

@@ -1,8 +1,14 @@
 package com.pixelwatermarker.app.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
+import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import com.pixelwatermarker.app.R
 import com.pixelwatermarker.app.model.PhotoMetadata
@@ -17,17 +23,42 @@ import kotlin.math.roundToInt
  */
 class ExifReader(private val context: Context) {
 
-    fun read(uri: Uri): PhotoMetadata {
-        val exif = try {
-            context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
-        } catch (e: Exception) {
-            null
-        }
-        val (width, height) = readDimensions(uri) ?: (0 to 0)
-        if (exif == null) {
-            return PhotoMetadata(width = width, height = height, model = deviceModel())
-        }
+    /** True when the app may read the un-redacted GPS tags of MediaStore photos. */
+    fun canReadLocation(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
+    fun read(uri: Uri): PhotoMetadata {
+        val (width, height) = readDimensions(uri) ?: (0 to 0)
+
+        // Android redacts the GPS block for apps without ACCESS_MEDIA_LOCATION, and some
+        // providers behave differently for the "original" view, so read both and merge.
+        val redacted = parse(uri, requireOriginal = false)
+        val original = if (canReadLocation()) parse(uri, requireOriginal = true) else null
+
+        val metadata = when {
+            original == null && redacted == null -> null
+            original == null -> metadataFrom(redacted!!, width, height)
+            redacted == null -> metadataFrom(original, width, height)
+            else -> merge(
+                metadataFrom(original, width, height),
+                metadataFrom(redacted, width, height),
+            )
+        } ?: PhotoMetadata(width = width, height = height, model = deviceModel())
+
+        Log.d("ExifReader", "read: $metadata")
+        return metadata
+    }
+
+    private fun parse(uri: Uri, requireOriginal: Boolean): ExifInterface? = try {
+        val target = if (requireOriginal) MediaStore.setRequireOriginal(uri) else uri
+        context.contentResolver.openInputStream(target)?.use { ExifInterface(it) }
+    } catch (e: Exception) {
+        if (requireOriginal) Log.d("ExifReader", "original view unavailable: ${e.message}")
+        null
+    }
+
+    private fun metadataFrom(exif: ExifInterface, width: Int, height: Int): PhotoMetadata {
         val model = exif.getAttribute(ExifInterface.TAG_MODEL)
             ?.replace("\u0000", "")
             ?.trim()
@@ -41,39 +72,34 @@ class ExifReader(private val context: Context) {
         val aperture = rational(exif.getAttribute(ExifInterface.TAG_F_NUMBER))
         val shutter = rational(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME))
         val iso = exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
-        val exposure = buildExposure(aperture, shutter, iso)
-
-        val takenAt = formatDate(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
-        val coordinates = readCoordinates(exif)
 
         return PhotoMetadata(
             width = width,
             height = height,
             model = model,
             lens = lens,
-            exposure = exposure,
-            takenAt = takenAt,
-            coordinates = coordinates.orEmpty(),
+            exposure = buildExposure(aperture, shutter, iso),
+            takenAt = formatDate(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)),
+            coordinates = readCoordinates(exif).orEmpty(),
         )
     }
 
-    /** EXIF orientation of the file, 1 when unknown. */
-    fun readOrientation(uri: Uri): Int = try {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            ExifInterface(stream).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
-            )
-        } ?: ExifInterface.ORIENTATION_NORMAL
-    } catch (e: Exception) {
-        ExifInterface.ORIENTATION_NORMAL
-    }
+    /** Prefers [preferred] (the original view, which may carry GPS) and fills gaps from [fallback]. */
+    private fun merge(preferred: PhotoMetadata, fallback: PhotoMetadata) = PhotoMetadata(
+        width = preferred.width,
+        height = preferred.height,
+        model = preferred.model.ifBlank { fallback.model },
+        lens = preferred.lens.ifBlank { fallback.lens },
+        exposure = preferred.exposure.ifBlank { fallback.exposure },
+        takenAt = preferred.takenAt.ifBlank { fallback.takenAt },
+        coordinates = preferred.coordinates.ifBlank { fallback.coordinates },
+    )
 
     private fun readDimensions(uri: Uri): Pair<Int, Int>? {
-        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         return try {
             context.contentResolver.openInputStream(uri)?.use {
-                android.graphics.BitmapFactory.decodeStream(it, null, options)
+                BitmapFactory.decodeStream(it, null, options)
             }
             if (options.outWidth > 0 && options.outHeight > 0) {
                 options.outWidth to options.outHeight

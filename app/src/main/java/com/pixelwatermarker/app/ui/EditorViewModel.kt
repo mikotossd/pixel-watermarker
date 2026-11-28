@@ -174,6 +174,30 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * Re-reads EXIF after ACCESS_MEDIA_LOCATION is granted. Only fills lines the user has
+     * not touched (empty values), so it never overwrites an edit.
+     */
+    fun refreshMetadata() {
+        val uri = _state.value.photoUri ?: return
+        viewModelScope.launch {
+            val metadata = withContext(Dispatchers.IO) { exifReader.read(uri) }
+            _state.update { current ->
+                current.copy(
+                    metadata = metadata,
+                    spec = current.spec.copy(
+                        leftTitle = current.spec.leftTitle.ifBlank { metadata.leftTitleLine },
+                        leftSubtitle = current.spec.leftSubtitle.ifBlank { metadata.takenAt },
+                        rightTitle = current.spec.rightTitle.ifBlank { metadata.rightTitleLine },
+                        rightSubtitle = current.spec.rightSubtitle.ifBlank { metadata.coordinates },
+                        model = current.spec.model.ifBlank { metadata.modelLine },
+                    ),
+                )
+            }
+            requestPreview()
+        }
+    }
+
     fun closePhoto() {
         loadJob?.cancel()
         previewJob?.cancel()

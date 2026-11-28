@@ -5,6 +5,11 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Photos shared through MediaStore have their GPS tags redacted unless the app
+         holds this permission. It only unlocks location *metadata* inside photos; the
+         app never asks for, or receives, device location. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
