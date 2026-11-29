@@ -21,8 +21,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       # Google Sans is proprietary and therefore not in the repo; the build fetches it.
+      - name: Install font tooling
+        run: python3 -m pip install --quiet fonttools brotli
+
       - name: Fetch Google Sans
         run: python3 tools/fetch_font.py
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x ./gradlew
 
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon

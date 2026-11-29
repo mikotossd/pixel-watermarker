@@ -10,9 +10,15 @@ import re
 import sys
 import urllib.request
 
-from fontTools.merge import Merger
-from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
+try:
+    from fontTools.merge import Merger
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+except ImportError:  # pragma: no cover - setup guidance
+    sys.exit(
+        "Google Sans needs fontTools + brotli to build the static weights.\n"
+        "Install them first:  python -m pip install fonttools brotli"
+    )
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
