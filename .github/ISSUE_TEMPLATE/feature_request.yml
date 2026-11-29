@@ -1,0 +1,34 @@
+name: 功能建议
+description: 想要新的水印样式、选项或体验改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个项目的取向是「只做加水印这一件事，做到顺手」，所以我会优先接受能让主路径更短、更稳的建议。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 描述场景，而不是直接给方案
+      placeholder: 竖屏照片的水印偏小，发到社交平台看不清
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的方案
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 你考虑过的替代方案（可选）
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 范围确认
+      options:
+        - label: 这个建议不会引入账号、云端上传或网络权限
+          required: true
